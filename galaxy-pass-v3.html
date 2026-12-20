@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Pass — Short Encrypted Link &amp; File Sharer</title>
+  <!-- PeerJS for short peer-to-peer transfer -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #131b2e;
+      --card-border: #1e293b;
+      --surface: #0b0f19;
+      --surface-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-soft: #cbd5e1;
+      --accent: #7c3aed;
+      --accent-title: #a78bfa;
+      --code-color: #34d399;
+      --link-color: #38bdf8;
+      --badge-bg: #1e1b4b;
+      --badge-text: #a5b4fc;
+      --badge-border: #4338ca;
+      --badge-green-bg: #064e3b;
+      --badge-green-text: #6ee7b7;
+      --badge-green-border: #059669;
+      --btn-sec-bg: #334155;
+      --btn-sec-text: #ffffff;
+      --divider: #1e293b;
+      --shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --surface: #f8fafc;
+      --surface-border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-soft: #334155;
+      --accent: #6d28d9;
+      --accent-title: #5b21b6;
+      --code-color: #059669;
+      --link-color: #0284c7;
+      --badge-bg: #ede9fe;
+      --badge-text: #5b21b6;
+      --badge-border: #c4b5fd;
+      --badge-green-bg: #d1fae5;
+      --badge-green-text: #065f46;
+      --badge-green-border: #6ee7b7;
+      --btn-sec-bg: #e2e8f0;
+      --btn-sec-text: #0f172a;
+      --divider: #e2e8f0;
+      --shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+    .card {
+      width: 100%;
+      max-width: 470px;
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--card-border);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .header-spacer { width: 38px; }
+    h2 { margin: 0; font-size: 22px; text-align: center; color: var(--accent-title); letter-spacing: 0.5px; flex: 1; }
+    .theme-btn {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 6px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    textarea, input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    textarea:focus, input:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 90px; }
+
+    /* File Picker */
+    .file-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .file-label-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px dashed var(--surface-border);
+      background: var(--surface);
+      color: var(--text-soft);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      margin-bottom: 0;
+    }
+    .file-label-btn:hover { border-color: var(--accent); }
+    #file-input { display: none; }
+    .file-chip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-bottom: 12px;
+    }
+    .file-chip.show { display: flex; }
+
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.85; }
+    .btn-primary { background: var(--accent); }
+    .btn-success { background: #10b981; }
+    .btn-secondary { background: var(--btn-sec-bg); color: var(--btn-sec-text); }
+    .btn-danger { background: #ef4444; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; width: auto; }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .btn-row > button { flex: 1; }
+    .result-box {
+      display: none;
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+    }
+    .code-big {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--code-color);
+      letter-spacing: 1px;
+      margin: 4px 0 8px;
+    }
+    .short-link {
+      font-size: 12px;
+      color: var(--link-color);
+      word-break: break-all;
+      background: var(--card-bg);
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .secret-display {
+      background: var(--surface);
+      border: 1px solid #6366f1;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 8px 0 10px;
+      color: var(--text);
+    }
+    .masked-text {
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      user-select: none;
+    }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 12px;
+      min-height: 18px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid var(--badge-border);
+    }
+    .badge-green {
+      background: var(--badge-green-bg);
+      color: var(--badge-green-text);
+      border-color: var(--badge-green-border);
+    }
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .item-code {
+      font-weight: 700;
+      color: var(--link-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+    }
+    .item-time {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .item-preview {
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-bottom: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .file-meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--surface-border);
+      color: var(--text-soft);
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px 10px;
+      background: var(--surface);
+      border: 1px dashed var(--surface-border);
+      border-radius: 12px;
+    }
+    .hidden { display: none !important; }
+    .join-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .join-row input { margin-bottom: 0; flex: 1; }
+    .join-row button { width: auto; padding: 0 16px; }
+    .divider {
+      border: 0;
+      border-top: 1px solid var(--divider);
+      margin: 16px 0 12px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-soft);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header-bar">
+      <div class="header-spacer"></div>
+      <h2>🔐 Galaxy Pass</h2>
+      <button class="theme-btn" id="theme-toggle" onclick="toggleTheme()" title="Toggle Light / Dark Mode">☀️</button>
+    </div>
+    <div class="subtitle">Encrypted notes &amp; files (up to 10 MB) • Short link &amp; code</div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-create" onclick="switchTab('create')">Create</button>
+      <button class="tab-btn" id="tab-created" onclick="switchTab('created')">My Passes (<span id="created-count">0</span>)</button>
+      <button class="tab-btn" id="tab-receive" onclick="switchTab('receive')">Receive (<span id="received-count">0</span>)</button>
+    </div>
+
+    <!-- TAB 1: CREATE -->
+    <div id="view-create">
+      <label for="secret-input">Your Secret (Recovery phrase, password, or note)</label>
+      <textarea id="secret-input" placeholder="Type your private message here (optional if attaching a file)..."></textarea>
+
+      <!-- File Attachment (up to 10 MB) -->
+      <div class="file-row">
+        <label for="file-input" class="file-label-btn">
+          📎 Add File (up to 10 MB — PDF, TXT, Key, Image, etc.)
+        </label>
+        <input type="file" id="file-input" onchange="handleFileSelect(event)" />
+      </div>
+      <div id="selected-file-chip" class="file-chip">
+        <span id="selected-file-name"></span>
+        <button class="btn-danger btn-sm" onclick="clearSelectedFile()" type="button">Remove</button>
+      </div>
+
+      <label for="passcode-input">Optional Passcode</label>
+      <input type="password" id="passcode-input" placeholder="Leave blank for none" />
+
+      <button class="btn-primary" onclick="createShortPass()">⚡ Create Short Link &amp; Code</button>
+
+      <div id="result-box" class="result-box">
+        <div class="badge">Active • Waiting for receiver</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">Short Pass Code</div>
+        <div id="pass-code" class="code-big">...</div>
+        <div id="short-link" class="short-link">...</div>
+        <div class="btn-row">
+          <button class="btn-success" onclick="copyText(lastCreatedUrl, 'Short link copied!')">Copy Link</button>
+          <button class="btn-secondary" onclick="copyText(lastCreatedCode, 'Code copied!')">Copy Code</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: MY CREATED PASSES -->
+    <div id="view-created" class="hidden">
+      <div class="section-title">
+        <span>Your Created Messages</span>
+        <button class="btn-danger btn-sm" id="wipe-all-created-btn" onclick="wipeAllCreated()">Wipe All</button>
+      </div>
+      <div id="created-list"></div>
+    </div>
+
+    <!-- TAB 3: RECEIVE -->
+    <div id="view-receive" class="hidden">
+      <label for="code-input">Enter Pass Code (e.g. gp-4821)</label>
+      <div class="join-row">
+        <input type="text" id="code-input" placeholder="gp-XXXX" />
+        <button class="btn-primary" onclick="fetchByCode()">Get</button>
+      </div>
+
+      <!-- Incoming unlock box -->
+      <div id="incoming-box" class="list-item hidden" style="border-color:#6366f1;">
+        <div class="list-header">
+          <span class="badge" id="incoming-badge">Connecting...</span>
+          <button class="btn-secondary btn-sm" onclick="closeIncoming()">Close</button>
+        </div>
+        <div id="passcode-prompt" class="hidden" style="margin-top:8px;">
+          <label for="unlock-passcode">Enter Passcode to Unlock</label>
+          <input type="password" id="unlock-passcode" placeholder="Enter passcode..." />
+          <button class="btn-primary" onclick="attemptDecrypt()">🔓 Unlock Secret</button>
+        </div>
+        <div id="revealed-section" class="hidden">
+          <div id="secret-output" class="secret-display hidden"></div>
+          <div id="file-output-box" class="hidden" style="margin-bottom:8px;">
+            <div class="file-meta-badge" id="file-output-name"></div>
+            <button class="btn-primary btn-sm" id="file-download-btn" onclick="downloadActiveFile()">⬇️ Download File</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary btn-sm" id="incoming-toggle-btn" onclick="toggleIncomingVisibility()">👁️ Show</button>
+            <button class="btn-success btn-sm" id="incoming-copy-btn" onclick="copyText(activeIncomingMessage, 'Secret copied!')">Copy Note</button>
+            <button class="btn-danger btn-sm" onclick="closeIncoming()">Hide</button>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="section-title">
+        <span>Accessed History</span>
+        <button class="btn-danger btn-sm" id="wipe-all-received-btn" onclick="wipeAllReceived()">Clear All</button>
+      </div>
+      <div id="received-list"></div>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    const statusEl = document.getElementById('status');
+    const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+    const STORAGE_THEME = 'galaxy_pass_theme';
+    const STORAGE_CREATED = 'galaxy_pass_created_v2';
+    const STORAGE_RECEIVED = 'galaxy_pass_received_v2';
+
+    let createdPasses = [];   // [{ id, url, message, fileMeta:{name,size,type}, hasPasscode, createdAt, delivered, revealed }]
+    let receivedPasses = [];  // [{ id, message, fileMeta:{name,size,type}, accessedAt, revealed }]
+    let fileBlobs = {};       // id -> { name, type, size, dataB64 } (kept in RAM so localStorage stays fast & safe)
+    let activePeers = {};     // id -> Peer instance
+    let receiverPeer = null;
+    let pendingEnvelope = null;
+    let pendingCode = null;
+    let selectedFile = null;  // { name, type, size, dataB64 }
+    let activeIncomingMessage = '';
+    let activeIncomingFile = null;
+    let incomingRevealed = false;
+    let lastCreatedCode = '';
+    let lastCreatedUrl = '';
+
+    // Theme handling
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      document.body.classList.toggle('light', isLight);
+      document.getElementById('theme-toggle').textContent = isLight ? '🌙' : '☀️';
+      localStorage.setItem(STORAGE_THEME, isLight ? 'light' : 'dark');
+    }
+
+    function toggleTheme() {
+      const isLight = document.body.classList.contains('light');
+      applyTheme(isLight ? 'dark' : 'light');
+    }
+
+    // Formatting helpers
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatTime(ts) {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function maskText(str) {
+      if (!str) return '';
+      return '•'.repeat(Math.min(Math.max(str.length, 8), 24));
+    }
+
+    function copyText(text, msg) {
+      if (!text) return;
+      navigator.clipboard.writeText(text);
+      statusEl.textContent = msg || 'Copied!';
+    }
+
+    // Storage
+    function loadStorage() {
+      try { createdPasses = JSON.parse(localStorage.getItem(STORAGE_CREATED) || '[]'); } catch { createdPasses = []; }
+      try { receivedPasses = JSON.parse(localStorage.getItem(STORAGE_RECEIVED) || '[]'); } catch { receivedPasses = []; }
+      // Always start masked on reload
+      createdPasses.forEach(p => p.revealed = false);
+      receivedPasses.forEach(p => p.revealed = false);
+      updateCounts();
+      renderCreatedList();
+      renderReceivedList();
+    }
+
+    function saveCreated() {
+      const clean = createdPasses.map(({ revealed, ...rest }) => rest);
+      localStorage.setItem(STORAGE_CREATED, JSON.stringify(clean));
+      updateCounts();
+      renderCreatedList();
+    }
+
+    function saveReceived() {
+      const clean = receivedPasses.map(({ revealed, ...rest }) => rest);
+      localStorage.setItem(STORAGE_RECEIVED, JSON.stringify(clean));
+      updateCounts();
+      renderReceivedList();
+    }
+
+    function updateCounts() {
+      document.getElementById('created-count').textContent = createdPasses.length;
+      document.getElementById('received-count').textContent = receivedPasses.length;
+      document.getElementById('wipe-all-created-btn').style.display = createdPasses.length ? 'inline-block' : 'none';
+      document.getElementById('wipe-all-received-btn').style.display = receivedPasses.length ? 'inline-block' : 'none';
+    }
+
+    function switchTab(tab) {
+      ['create', 'created', 'receive'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      statusEl.textContent = '';
+    }
+
+    // File selection (up to 10 MB)
+    function handleFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (file.size > MAX_FILE_BYTES) {
+        statusEl.textContent = 'File is too large! Maximum allowed size is 10 MB.';
+        event.target.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      statusEl.textContent = 'Reading file...';
+      reader.onload = () => {
+        const result = reader.result;
+        const base64Data = result.split(',')[1];
+        selectedFile = {
+          name: file.name,
+          type: file.type || 'application/octet-stream',
+          size: file.size,
+          dataB64: base64Data
+        };
+        document.getElementById('selected-file-name').textContent = `📎 ${file.name} (${formatBytes(file.size)})`;
+        document.getElementById('selected-file-chip').classList.add('show');
+        statusEl.textContent = 'File attached and ready to encrypt.';
+      };
+      reader.onerror = () => {
+        statusEl.textContent = 'Failed to read file.';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearSelectedFile() {
+      selectedFile = null;
+      document.getElementById('file-input').value = '';
+      document.getElementById('selected-file-chip').classList.remove('show');
+    }
+
+    function triggerFileDownload(fileObj) {
+      if (!fileObj || !fileObj.dataB64) {
+        statusEl.textContent = 'File data is no longer in memory for this session.';
+        return;
+      }
+      const bytes = fromBase64(fileObj.dataB64);
+      const blob = new Blob([bytes], { type: fileObj.type || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileObj.name || 'galaxy-file';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      statusEl.textContent = 'Downloading ' + fileObj.name;
+    }
+
+    // Crypto helpers (chunk-safe Base64 for files up to 10 MB)
+    function toBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(bin);
+    }
+
+    function fromBase64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function deriveKey(passcode, salt) {
+      const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(passcode), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayload(payloadObj, passcode) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const hasPasscode = passcode.length > 0;
+      let key, rawKeyB64 = '';
+
+      if (hasPasscode) {
+        key = await deriveKey(passcode, salt);
+      } else {
+        key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+        rawKeyB64 = toBase64(await crypto.subtle.exportKey('raw', key));
+      }
+
+      const plaintextBytes = enc.encode(JSON.stringify(payloadObj));
+      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintextBytes);
+      return {
+        p: hasPasscode ? 1 : 0,
+        iv: toBase64(iv),
+        s: hasPasscode ? toBase64(salt) : '',
+        c: toBase64(ciphertext),
+        k: rawKeyB64
+      };
+    }
+
+    async function decryptEnvelope(env, passcode) {
+      const iv = fromBase64(env.iv);
+      const ciphertext = fromBase64(env.c);
+      let key;
+
+      if (env.p === 1) {
+        key = await deriveKey(passcode, fromBase64(env.s));
+      } else {
+        key = await crypto.subtle.importKey('raw', fromBase64(env.k), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      }
+
+      const plainBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+      return JSON.parse(dec.decode(plainBuffer));
+    }
+
+    // Create a new pass
+    async function createShortPass() {
+      const secretText = document.getElementById('secret-input').value;
+      const passcode = document.getElementById('passcode-input').value;
+
+      if (!secretText.trim() && !selectedFile) {
+        statusEl.textContent = 'Enter a secret note or attach a file (up to 10 MB).';
+        return;
+      }
+
+      statusEl.textContent = 'Encrypting & generating short code...';
+      const payloadObj = {
+        msg: secretText,
+        file: selectedFile ? { ...selectedFile } : null
+      };
+
+      const envelope = await encryptPayload(payloadObj, passcode);
+      const shortCode = 'gp-' + Math.floor(1000 + Math.random() * 9000);
+      const cleanBase = window.location.href.split('?')[0].split('#')[0];
+      const shortUrl = `${cleanBase}?p=${shortCode}`;
+
+      const item = {
+        id: shortCode,
+        url: shortUrl,
+        message: secretText,
+        fileMeta: selectedFile ? { name: selectedFile.name, size: selectedFile.size, type: selectedFile.type } : null,
+        hasPasscode: passcode.length > 0,
+        createdAt: Date.now(),
+        delivered: false,
+        revealed: false
+      };
+
+      if (selectedFile) {
+        fileBlobs[shortCode] = { ...selectedFile };
+      }
+
+      const peer = new Peer(shortCode);
+      activePeers[shortCode] = peer;
+
+      peer.on('open', (id) => {
+        lastCreatedCode = id;
+        lastCreatedUrl = shortUrl;
+        createdPasses.unshift(item);
+        saveCreated();
+
+        document.getElementById('pass-code').textContent = id;
+        document.getElementById('short-link').textContent = shortUrl;
+        document.getElementById('result-box').style.display = 'block';
+        document.getElementById('secret-input').value = '';
+        document.getElementById('passcode-input').value = '';
+        clearSelectedFile();
+        statusEl.textContent = 'Created! Manage or wipe it anytime in "My Passes".';
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('open', () => {
+          const target = createdPasses.find(p => p.id === shortCode);
+          if (!target) {
+            conn.send({ expired: true });
+            conn.close();
+            return;
+          }
+          conn.send({ envelope });
+        });
+
+        conn.on('data', (msg) => {
+          if (msg && msg.received) {
+            const target = createdPasses.find(p => p.id === shortCode);
+            if (target) {
+              target.delivered = true;
+              saveCreated();
+            }
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        statusEl.textContent = 'Connection error: ' + err.type;
+      });
+    }
+
+    // Render "My Passes" tab (notes masked as •••••• by default)
+    function renderCreatedList() {
+      const container = document.getElementById('created-list');
+      if (!createdPasses.length) {
+        container.innerHTML = '<div class="empty-state">No created messages yet.<br>Create one in the Create tab.</div>';
+        return;
+      }
+
+      container.innerHTML = createdPasses.map((item, idx) => {
+        const hasMsg = item.message && item.message.length > 0;
+        const msgHtml = hasMsg
+          ? `<div class="item-preview ${item.revealed ? '' : 'masked-text'}">${item.revealed ? escapeHtml(item.message) : maskText(item.message)}</div>`
+          : '';
+        const fileHtml = item.fileMeta
+          ? `<div class="file-meta-badge">📎 ${escapeHtml(item.fileMeta.name)} (${formatBytes(item.fileMeta.size)})</div>`
+          : '';
+
+        return `
+          <div class="list-item">
+            <div class="list-header">
+              <span class="item-code">${escapeHtml(item.id)}</span>
+              <span class="badge ${item.delivered ? 'badge-green' : ''}">${item.delivered ? 'Accessed' : 'Active'}</span>
+            </div>
+            <div class="item-time" style="margin-bottom:6px;">Created at ${formatTime(item.createdAt)}${item.hasPasscode ? ' • Passcode protected' : ''}</div>
+            ${msgHtml}
+            ${fileHtml}
+            <div class="btn-row">
+              ${hasMsg ? `<button class="btn-secondary btn-sm" onclick="toggleCreatedReveal(${idx})">${item.revealed ? '🙈 Hide' : '👁️ Show'}</button>` : ''}
+              <button class="btn-secondary btn-sm" onclick="copyText('${escapeHtml(item.id)}', 'Code copied!')">Copy Code</button>
+              <button class="btn-success btn-sm" onclick="copyText('${escapeHtml(item.url)}', 'Link copied!')">Copy Link</button>
+              <button class="btn-danger btn-sm" onclick="wipeCreated(${idx})">Wipe</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleCreatedReveal(idx) {
+      if (!createdPasses[idx]) return;
+      createdPasses[idx].revealed = !createdPasses[idx].revealed;
+      renderCreatedList();
+    }
+
+    function wipeCreated(index) {
+      const item = createdPasses[index];
+      if (!item) return;
+      if (activePeers[item.id]) {
+        try { activePeers[item.id].destroy(); } catch (e) {}
+        delete activePeers[item.id];
+      }
+      delete fileBlobs[item.id];
+      createdPasses.splice(index, 1);
+      saveCreated();
+      statusEl.textContent = `Wiped ${item.id} permanently.`;
+    }
+
+    function wipeAllCreated() {
+      Object.values(activePeers).forEach(p => { try { p.destroy(); } catch (e) {} });
+      activePeers = {};
+      fileBlobs = {};
+      createdPasses = [];
+      saveCreated();
+      document.getElementById('result-box').style.display = 'none';
+      statusEl.textContent = 'All created passes wiped.';
+    }
+
+    // Receive by code
+    function fetchByCode() {
+      const code = document.getElementById('code-input').value.trim();
+      if (!code) {
+        statusEl.textContent = 'Enter a pass code like gp-4821.';
+        return;
+      }
+      initReceiver(code);
+    }
+
+    function initReceiver(code) {
+      switchTab('receive');
+      document.getElementById('code-input').value = code;
+      pendingCode = code;
+      pendingEnvelope = null;
+
+      const incomingBox = document.getElementById('incoming-box');
+      incomingBox.classList.remove('hidden');
+      document.getElementById('incoming-badge').textContent = 'Connecting to ' + code + '...';
+      document.getElementById('passcode-prompt').classList.add('hidden');
+      document.getElementById('revealed-section').classList.add('hidden');
+      statusEl.textContent = 'Fetching encrypted pass...';
+
+      if (receiverPeer) {
+        try { receiverPeer.destroy(); } catch (e) {}
+      }
+
+      receiverPeer = new Peer();
+
+      receiverPeer.on('open', () => {
+        const conn = receiverPeer.connect(code);
+
+        conn.on('data', async (data) => {
+          if (data && data.expired) {
+            document.getElementById('incoming-badge').textContent = 'Wiped / Expired';
+            statusEl.textContent = 'This pass was wiped by the sender.';
+            return;
+          }
+
+          if (data && data.envelope) {
+            pendingEnvelope = data.envelope;
+            conn.send({ received: true });
+            setTimeout(() => {
+              try { conn.close(); receiverPeer.destroy(); } catch (e) {}
+            }, 400);
+
+            if (pendingEnvelope.p === 1) {
+              document.getElementById('incoming-badge').textContent = 'Passcode Required';
+              document.getElementById('passcode-prompt').classList.remove('hidden');
+              document.getElementById('unlock-passcode').value = '';
+              statusEl.textContent = 'Enter the passcode to unlock.';
+            } else {
+              await revealAndSave('');
+            }
+          }
+        });
+
+        conn.on('error', () => {
+          document.getElementById('incoming-badge').textContent = 'Error';
+          statusEl.textContent = 'Could not connect. Check the code.';
+        });
+      });
+
+      receiverPeer.on('error', () => {
+        document.getElementById('incoming-badge').textContent = 'Not Found';
+        statusEl.textContent = 'Code not found, wiped, or sender is offline.';
+      });
+    }
+
+    async function attemptDecrypt() {
+      const passcode = document.getElementById('unlock-passcode').value;
+      if (!passcode) {
+        statusEl.textContent = 'Please enter the passcode.';
+        return;
+      }
+      await revealAndSave(passcode);
+    }
+
+    async function revealAndSave(passcode) {
+      if (!pendingEnvelope) return;
+      try {
+        const payload = await decryptEnvelope(pendingEnvelope, passcode);
+        const msg = payload.msg || '';
+        const fileObj = payload.file || null;
+
+        activeIncomingMessage = msg;
+        activeIncomingFile = fileObj;
+        incomingRevealed = false; // Masked by default
+
+        document.getElementById('incoming-badge').textContent = 'Unlocked: ' + pendingCode;
+        document.getElementById('passcode-prompt').classList.add('hidden');
+        document.getElementById('revealed-section').classList.remove('hidden');
+
+        const secretOut = document.getElementById('secret-output');
+        const toggleBtn = document.getElementById('incoming-toggle-btn');
+        const copyBtn = document.getElementById('incoming-copy-btn');
+
+        if (msg) {
+          secretOut.classList.remove('hidden');
+          secretOut.classList.add('masked-text');
+          secretOut.textContent = maskText(msg);
+          toggleBtn.classList.remove('hidden');
+          toggleBtn.textContent = '👁️ Show';
+          copyBtn.classList.remove('hidden');
+        } else {
+          secretOut.classList.add('hidden');
+          toggleBtn.classList.add('hidden');
+          copyBtn.classList.add('hidden');
+        }
+
+        const fileBox = document.getElementById('file-output-box');
+        if (fileObj) {
+          fileBlobs[pendingCode] = fileObj;
+          document.getElementById('file-output-name').textContent = `📎 ${fileObj.name} (${formatBytes(fileObj.size)})`;
+          fileBox.classList.remove('hidden');
+        } else {
+          fileBox.classList.add('hidden');
+        }
+
+        // Save to Accessed History (masked by default)
+        receivedPasses.unshift({
+          id: pendingCode,
+          message: msg,
+          fileMeta: fileObj ? { name: fileObj.name, size: fileObj.size, type: fileObj.type } : null,
+          accessedAt: Date.now(),
+          revealed: false
+        });
+        saveReceived();
+
+        pendingEnvelope = null;
+        statusEl.textContent = 'Unlocked! Note is hidden as •••••• — tap Show to view.';
+      } catch (err) {
+        statusEl.textContent = 'Wrong passcode. Try again.';
+      }
+    }
+
+    function toggleIncomingVisibility() {
+      incomingRevealed = !incomingRevealed;
+      const secretOut = document.getElementById('secret-output');
+      const toggleBtn = document.getElementById('incoming-toggle-btn');
+      if (incomingRevealed) {
+        secretOut.classList.remove('masked-text');
+        secretOut.textContent = activeIncomingMessage;
+        toggleBtn.textContent = '🙈 Hide';
+      } else {
+        secretOut.classList.add('masked-text');
+        secretOut.textContent = maskText(activeIncomingMessage);
+        toggleBtn.textContent = '👁️ Show';
+      }
+    }
+
+    function downloadActiveFile() {
+      triggerFileDownload(activeIncomingFile);
+    }
+
+    function closeIncoming() {
+      document.getElementById('incoming-box').classList.add('hidden');
+      document.getElementById('secret-output').textContent = '';
+      activeIncomingMessage = '';
+      activeIncomingFile = null;
+      incomingRevealed = false;
+      pendingEnvelope = null;
+    }
+
+    // Render Receive History (notes masked as •••••• by default)
+    function renderReceivedList() {
+      const container = document.getElementById('received-list');
+      if (!receivedPasses.length) {
+        container.innerHTML = '<div class="empty-state">No accessed passes yet.<br>Enter a code above to receive one.</div>';
+        return;
+      }
+
+      container.innerHTML = receivedPasses.map((item, idx) => {
+        const hasMsg = item.message && item.message.length > 0;
+        const msgHtml = hasMsg
+          ? `<div class="item-preview ${item.revealed ? '' : 'masked-text'}">${item.revealed ? escapeHtml(item.message) : maskText(item.message)}</div>`
+          : '';
+        const hasBlob = item.fileMeta && fileBlobs[item.id];
+        const fileHtml = item.fileMeta
+          ? `<div class="file-meta-badge">📎 ${escapeHtml(item.fileMeta.name)} (${formatBytes(item.fileMeta.size)})</div>`
+          : '';
+
+        return `
+          <div class="list-item">
+            <div class="list-header">
+              <span class="item-code">${escapeHtml(item.id)}</span>
+              <span class="item-time">${formatTime(item.accessedAt)}</span>
+            </div>
+            ${msgHtml}
+            ${fileHtml}
+            <div class="btn-row">
+              ${hasMsg ? `<button class="btn-secondary btn-sm" onclick="toggleReceivedReveal(${idx})">${item.revealed ? '🙈 Hide' : '👁️ Show'}</button>` : ''}
+              ${hasMsg ? `<button class="btn-success btn-sm" onclick="copyText(receivedPasses[${idx}].message, 'Secret copied!')">Copy</button>` : ''}
+              ${hasBlob ? `<button class="btn-primary btn-sm" onclick="triggerFileDownload(fileBlobs['${escapeHtml(item.id)}'])">⬇️ File</button>` : ''}
+              <button class="btn-danger btn-sm" onclick="wipeReceived(${idx})">Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleReceivedReveal(idx) {
+      if (!receivedPasses[idx]) return;
+      receivedPasses[idx].revealed = !receivedPasses[idx].revealed;
+      renderReceivedList();
+    }
+
+    function wipeReceived(index) {
+      const item = receivedPasses[index];
+      if (item) delete fileBlobs[item.id];
+      receivedPasses.splice(index, 1);
+      saveReceived();
+      statusEl.textContent = 'Removed from history.';
+    }
+
+    function wipeAllReceived() {
+      receivedPasses.forEach(item => delete fileBlobs[item.id]);
+      receivedPasses = [];
+      saveReceived();
+      statusEl.textContent = 'Accessed history cleared.';
+    }
+
+    // Startup
+    window.addEventListener('load', () => {
+      const savedTheme = localStorage.getItem(STORAGE_THEME) || 'dark';
+      applyTheme(savedTheme);
+      loadStorage();
+
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('p');
+      if (code) {
+        initReceiver(code.trim());
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      Object.values(activePeers).forEach(p => { try { p.destroy(); } catch (e) {} });
+      if (receiverPeer) { try { receiverPeer.destroy(); } catch (e) {} }
+    });
+  </script>
+</body>
+</html>
